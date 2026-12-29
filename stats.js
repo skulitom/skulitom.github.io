@@ -56,24 +56,34 @@
 
   // Error reports, from the projects whose pages.yml collects errors in window.pageErrors: Nestbolt and Kuznechnoe.
   // An error's message can quote a file's name, so it is never sent: only the kind of error, and where in this site's
-  // own scripts it happened. Errors from anywhere else, such as a browser extension, are left out.
-  const reported = new Set();
+  // own scripts it happened. An error without such a place, such as a browser extension's, is left out.
+  const reported = new Set(), waiting = new Set();
   const report = (type, value, handled, frames = []) => {
     const fingerprint = [page.project, type, value].join(' ');
     // Once a visit is enough: an error in a game's loop comes back 60 times a second.
     if (reported.size > 9 || reported.has(fingerprint)) return;
     reported.add(fingerprint);
-    send('$exception', {
+    // Leaving a page cuts its downloads off, which looks like a fault. By the time this would be sent, the page is gone.
+    waiting.add(setTimeout(() => send('$exception', {
       $exception_list: [{ type, value, mechanism: { handled, synthetic: false }, stacktrace: { type: 'raw', frames } }],
       $exception_fingerprint: fingerprint,
       $app_version: version,
-    });
+    }), 1000));
   };
-  const place = /([^\s@(]*)(?: \(|@|^|\s)https:\/\/skulitom\.github\.io\/([\w./-]+\.(?:js|wasm))(?:\?[^\s:()]*)?:(?:(\d+):(\d+)|wasm-function\[(\d+)\]:0x([\da-f]+))\)?$/;
-  const placesIn = stack => stack.split('\n').map(line => place.exec(line)).filter(Boolean).slice(0, 20)
-    .map(([, name, filename, line, column, wasmFunction, wasmOffset]) => ({
+  addEventListener('pagehide', () => { waiting.forEach(clearTimeout); waiting.clear(); });
+  // A stack without the error's message, which could pretend to be a place.
+  const withoutMessage = ({ stack, message }) => {
+    stack = String(stack ?? '');
+    if (stack.endsWith(`: ${message}`)) return ''; // Chrome, with nothing after the message
+    if (!/\n {4}at /.test(stack)) return stack; // Firefox and Safari leave the message out
+    const start = stack.indexOf(`: ${message}\n    at `); // Chrome puts it first
+    return start >= 0 ? stack.slice(start + 2 + message.length) : /^\w*\n {4}at /.test(stack) ? stack : '';
+  };
+  const place = /^(?: *at (?:async )?(?:(.*?) \()?|(?:([^@]*)@)?)https:\/\/skulitom\.github\.io\/([\w./-]+\.(?:js|wasm)):(?:(\d+):(\d+)|wasm-function\[(\d+)\]:0x([\da-f]+))\)?$/;
+  const placesIn = stack => stack.split('\n', 100).map(line => place.exec(line)).filter(Boolean).slice(0, 20)
+    .map(([, chromeName, otherName, filename, line, column, wasmFunction, wasmOffset]) => ({
       platform: 'custom', lang: 'javascript', in_app: true, resolved: false, filename,
-      function: wasmFunction && name || '?', // the engine's own names; a script's could be made from anything
+      function: wasmFunction && (chromeName || otherName) || '?', // the engine's own names; a script's could be made from anything
       lineno: Number(line ?? wasmFunction),
       colno: column ? Number(column) : parseInt(wasmOffset, 16),
     }));
@@ -88,15 +98,12 @@
       const name = isError ? error.name : error == null && /^(?:Uncaught )?((?:Type|Range|Reference|Syntax|Runtime)?Error):/.exec(event.message)?.[1];
       if (error == null && !name) return; // a browser's notice, such as "ResizeObserver loop limit exceeded"
       if (name === 'AbortError' || name === 'NotAllowedError') return; // cancelled, or refused by the visitor or browser
-      let stack = isError ? String(error.stack ?? '') : `at ${event.filename}:${event.lineno}:${event.colno}`;
-      // Chrome starts a stack with the message. One that names this site and cannot be cut off hides the places too.
-      if (isError && stack.startsWith(String(error))) stack = stack.slice(String(error).length);
-      else if (isError && error.message.includes('skulitom.github.io')) stack = '';
-      const places = placesIn(stack);
-      if (!places.length && (!isError || stack.trim())) return; // not from this site's scripts
+      let places = isError ? placesIn(withoutMessage(error)) : [];
+      if (!places.length) places = placesIn(`${event.filename}:${event.lineno}:${event.colno}`); // a syntax error has no stack of its own
+      if (!places.length) return;
       const [at] = places;
       report(/^[A-Za-z]{0,40}Error$/.test(name) ? name : 'Error',
-        at ? `${at.filename}:${at.lineno}:${at.colno}` : 'place unknown', false, places.reverse()); // PostHog wants the crash last
+        `${at.filename}:${at.lineno}:${at.colno}`, false, places.reverse()); // PostHog wants the crash last
     } catch { /* a report never causes an error of its own */ }
   };
 
@@ -105,7 +112,8 @@
     send('$pageview', view);
     window.countStep = (step, fileType) => {
       if (steps.includes(step)) send(step);
-      if (step === 'drawing_unreadable') report('UnreadableDrawing', fileTypes.includes(fileType) ? fileType : 'other', true);
+      // A drawing is not to blame when the engine that reads it did not load.
+      if (step === 'drawing_unreadable' && ![...reported].some(sent => sent.includes(' LoadError '))) report('UnreadableDrawing', fileTypes.includes(fileType) ? fileType : 'other', true);
     };
     // Errors so far, then each new one as it happens.
     if (Array.isArray(window.pageErrors)) {
