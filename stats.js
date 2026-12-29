@@ -52,9 +52,9 @@
   for (const name of ['utm_source', 'utm_medium', 'utm_campaign']) if (query.get(name)) arrival[name] = query.get(name);
   // Nestbolt's app says when one of these happens. Only the names here are sent, so nothing about a drawing can be.
   const steps = ['drawing_opened', 'example_opened', 'nest_finished', 'file_downloaded'];
-  const start = () => {
+  const start = view => {
     const opened = performance.now();
-    send('$pageview', arrival);
+    send('$pageview', view);
     window.countStep = step => { if (steps.includes(step)) send(step); };
     addEventListener('pagehide', () => send('$pageleave', {
       $prev_pageview_pathname: page.$pathname,
@@ -62,6 +62,8 @@
     }), { once: true });
   };
   // Chrome can load a page before anyone asks for it. That is a visit only once it is shown.
-  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
-  else start();
+  if (document.prerendering) document.addEventListener('prerenderingchange', () => start(arrival), { once: true });
+  else start(arrival);
+  // Back and Forward can show the page again without running this file. That is a new view, with no new arrival.
+  addEventListener('pageshow', event => { if (event.persisted) start({ title: document.title }); });
 })();
