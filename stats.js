@@ -44,7 +44,6 @@
   };
 
   const arrival = {
-    title: document.title,
     $referrer: from ? from.protocol + '//' + from.host + (ownPage ? from.pathname : '') : '$direct',
     $referring_domain: from ? from.host : '$direct',
   };
@@ -65,5 +64,5 @@
   if (document.prerendering) document.addEventListener('prerenderingchange', () => start(arrival), { once: true });
   else start(arrival);
   // Back and Forward can show the page again without running this file. That is a new view, with no new arrival.
-  addEventListener('pageshow', event => { if (event.persisted) start({ title: document.title }); });
+  addEventListener('pageshow', event => { if (event.persisted) start({}); });
 })();
