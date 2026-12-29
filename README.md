@@ -12,7 +12,7 @@ This repository publishes the website. The GitHub profile README lives separatel
 - `assets/pixel/art.js`: plays the Pixelbolt hero, tool-card and footer art, and drives the live hero and its controls.
 - `assets/pixel/live-worker.js` and `assets/pixel/live-scene.js`: run the hero's steam and flask live, a frame at a time, off the main thread with Pixelbolt's own modules.
 - `assets/pixel/`: the art itself (sheets, atlases, stills and the hero's fluid sources); `assets/pixelbolt/`: the vendored Pixelbolt modules.
-- `stats.js`: anonymous visit counts for this site and the project sites that load `/stats.js`, sent to PostHog's EU cloud in cookieless mode. `stats.html` tells visitors what is sent and lets them turn it off; keep the two in step.
+- `stats.js`: anonymous visit counts for this site and the project sites that load `/stats.js`, and error reports (never the message) from Nestbolt and Kuznechnoe, sent to PostHog's EU cloud in cookieless mode. `stats.html` tells visitors what is sent and lets them turn it off; keep the two in step.
 - `assets/`: locally hosted project images, app images, toolkit badges, and fonts.
 - `ASSETS.md`: image sources and third-party asset licences.
 - `life.js`: the earlier reaction–diffusion hero. The page no longer loads it; it stays for cached pages and because the publishing workflow copies it.
