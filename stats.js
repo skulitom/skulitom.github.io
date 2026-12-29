@@ -58,18 +58,22 @@
   // An error's message can quote a file's name, so it is never sent: only the kind of error, and where in this site's
   // own scripts it happened. An error without such a place, such as a browser extension's, is left out.
   const reported = new Set(), waiting = new Set();
+  let leftAt = -Infinity;
   const report = (type, value, handled, frames = []) => {
     const fingerprint = [page.project, type, value].join(' ');
+    // Leaving a page cuts its downloads off, which looks like a fault. The next page can take seconds to answer.
+    if (performance.now() - leftAt < 10000) return;
     // Once a visit is enough: an error in a game's loop comes back 60 times a second.
     if (reported.size > 9 || reported.has(fingerprint)) return;
     reported.add(fingerprint);
-    // Leaving a page cuts its downloads off, which looks like a fault. By the time this would be sent, the page is gone.
+    // Not every browser says beforehand that a page is being left. By the time this would be sent, it is gone.
     waiting.add(setTimeout(() => send('$exception', {
       $exception_list: [{ type, value, mechanism: { handled, synthetic: false }, stacktrace: { type: 'raw', frames } }],
       $exception_fingerprint: fingerprint,
       $app_version: version,
     }), 1000));
   };
+  addEventListener('beforeunload', () => { leftAt = performance.now(); });
   addEventListener('pagehide', () => { waiting.forEach(clearTimeout); waiting.clear(); });
   // A stack without the error's message, which could pretend to be a place.
   const withoutMessage = ({ stack, message }) => {
@@ -79,7 +83,8 @@
     const start = stack.indexOf(`: ${message}\n    at `); // Chrome puts it first
     return start >= 0 ? stack.slice(start + 2 + message.length) : /^\w*\n {4}at /.test(stack) ? stack : '';
   };
-  const place = /^(?: *at (?:async )?(?:(.*?) \()?|(?:([^@]*)@)?)https:\/\/skulitom\.github\.io\/([\w./-]+\.(?:js|wasm)):(?:(\d+):(\d+)|wasm-function\[(\d+)\]:0x([\da-f]+))\)?$/;
+  // A page's address can hold anything after its ? or #, so no part of one is taken for a script's.
+  const place = /^(?: *at (?:async )?(?:(.*?) \()?|(?:((?:(?!:\/\/)[^@])*)@)?)https:\/\/skulitom\.github\.io\/([\w./-]+\.(?:js|wasm)):(?:(\d+):(\d+)|wasm-function\[(\d+)\]:0x([\da-f]+))\)?$/;
   const placesIn = stack => stack.split('\n', 100).map(line => place.exec(line)).filter(Boolean).slice(0, 20)
     .map(([, chromeName, otherName, filename, line, column, wasmFunction, wasmOffset]) => ({
       platform: 'custom', lang: 'javascript', in_app: true, resolved: false, filename,
@@ -93,6 +98,7 @@
       const [, missing] = event.target instanceof HTMLScriptElement && /^https:\/\/skulitom\.github\.io\/([\w./-]+\.js)$/.exec(event.target.src) || [];
       if (missing) return report('LoadError', missing, false);
       const error = event.reason ?? event.error;
+      if (Object(error) === error && !(error instanceof Object)) return; // Safari passes on errors of the page before this one
       const isError = error instanceof Error || error instanceof DOMException;
       // An error in a worker arrives without its object, as "Uncaught TypeError: ...".
       const name = isError ? error.name : error == null && /^(?:Uncaught )?((?:Type|Range|Reference|Syntax|Runtime)?Error):/.exec(event.message)?.[1];
