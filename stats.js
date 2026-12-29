@@ -136,5 +136,9 @@
   if (document.prerendering) document.addEventListener('prerenderingchange', () => start(arrival), { once: true });
   else start(arrival);
   // Back and Forward can show the page again without running this file. That is a new view, with no new arrival.
-  addEventListener('pageshow', event => { if (event.persisted) start({}); });
+  addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    leftAt = -Infinity;
+    start({});
+  });
 })();
