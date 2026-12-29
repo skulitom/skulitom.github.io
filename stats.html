@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="theme-color" content="#0b0d12"/>
+<meta name="robots" content="noindex"/>
+<title>Visit counts | Artem Skulimovskiy</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml"/>
+<link rel="stylesheet" href="styles.css?v=17"/>
+<style>.stats h2 { margin: 48px 0 12px; } .stats li { margin: 8px 0 8px 20px; list-style: disc; } .stats p, .stats li { max-width: 660px; color: var(--muted); line-height: 1.8; } .stats a:not(.brand) { text-decoration: underline; } .stats .button { margin: 20px 0 8px; padding: 0 24px; border: 0; cursor: pointer; }</style>
+</head>
+<body class="sample-page">
+<header class="site-header"><div class="header-inner wrap">
+<a class="brand" href="./" aria-label="Artem Skulimovskiy, portfolio"><img src="assets/favicon.svg" alt="" width="34" height="34"/><span>artem<span class="brand-slash"> / </span><span class="brand-handle">skulitom</span></span></a>
+</div></header>
+<main class="case-study stats wrap">
+<h1 class="case-title">Visit counts</h1>
+<p class="case-lead">Some pages on skulitom.github.io count visits, so I can see which projects people use. There are no cookies, no ads and no screen recordings.</p>
+<h2>What is sent</h2>
+<ul>
+<li>The page you opened, without anything after the <code>?</code> or <code>#</code> in its address, and how long it was open.</li>
+<li>The site you came from. For other sites that is only the site's name, and a campaign label if the link had one.</li>
+<li>In <a href="Nestbolt/">Nestbolt</a>, that a drawing or an example was opened, a nest finished or a file was downloaded. Never the drawing, its name or its sizes.</li>
+<li>Your browser and system, whether you use a phone, tablet or computer, and your language and time zone.</li>
+</ul>
+<p>Your files, and what you type or make on a page, are never sent.</p>
+<h2>Where it goes</h2>
+<p>The counts go to <a href="https://posthog.com/privacy">PostHog</a>, which stores them in the EU. To count each visitor once, PostHog turns your IP address and browser details into a code that changes every day. The IP address is not kept with the counts.</p>
+<h2>Turn it off</h2>
+<p>Nothing is sent if your browser asks sites not to track you. You can also turn the counts off here for this browser. That choice is the only thing these counts store on your device.</p>
+<button class="button button-primary" id="choice" type="button" hidden>Turn off visit counts</button>
+<p id="state" role="status"></p>
+<noscript><p>Without JavaScript, nothing is counted.</p></noscript>
+</main>
+<script>
+(() => {
+  const button = document.getElementById('choice'), state = document.getElementById('state');
+  const read = () => localStorage.getItem('stats') === 'off';
+  const show = () => {
+    const off = read();
+    button.hidden = false;
+    button.textContent = off ? 'Turn on visit counts' : 'Turn off visit counts';
+    state.textContent = off ? 'Visit counts are off in this browser.' : '';
+  };
+  try {
+    show();
+    button.onclick = () => { if (read()) localStorage.removeItem('stats'); else localStorage.setItem('stats', 'off'); show(); };
+  } catch { state.textContent = 'This browser does not let the page remember a choice.'; }
+})();
+</script>
+</body>
+</html>
